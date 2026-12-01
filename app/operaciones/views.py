@@ -301,13 +301,15 @@ def operar(request):
 
     if request.method == 'POST':
         form = OperacionForm(request.POST, cliente=cliente)
+        # La simulación no requiere medio de pago; se valida al confirmar.
+        form.fields['medio_pago'].required = False
 
         if form.is_valid():
             accion = request.POST.get('accion')
             moneda_origen = form.cleaned_data['moneda_origen']
             moneda_destino = form.cleaned_data['moneda_destino']
             monto = form.cleaned_data['monto']
-            medio_pago = form.cleaned_data['medio_pago']
+            medio_pago = form.cleaned_data.get('medio_pago')
 
             if accion == 'simular':
                 try:
@@ -323,7 +325,19 @@ def operar(request):
             elif accion == 'confirmar':
                 tasa_id = request.POST.get('tasa_id_simulada')
 
-                if not tasa_id:
+                if not medio_pago:
+                    form.add_error('medio_pago', 'Debe seleccionar un medio de pago.')
+                    try:
+                        simulacion = simular_operacion(
+                            cliente=cliente,
+                            moneda_origen=moneda_origen,
+                            moneda_destino=moneda_destino,
+                            monto=monto,
+                        )
+                    except ValidationError as error:
+                        form.add_error(None, error.message if hasattr(error, 'message') else str(error))
+
+                elif not tasa_id:
                     form.add_error(None, "Debe simular la operación antes de confirmarla.")
                 else:
                     try:
@@ -362,6 +376,21 @@ def operar(request):
 
                     except ValidationError as error:
                         form.add_error(None, error.message if hasattr(error, 'message') else str(error))
+
+        elif request.POST.get('accion') == 'confirmar' and request.POST.get('tasa_id_simulada'):
+            moneda_origen = form.cleaned_data.get('moneda_origen')
+            moneda_destino = form.cleaned_data.get('moneda_destino')
+            monto = form.cleaned_data.get('monto')
+            if moneda_origen and moneda_destino and monto and not form.errors.get('monto') and not form.errors.get('moneda_destino'):
+                try:
+                    simulacion = simular_operacion(
+                        cliente=cliente,
+                        moneda_origen=moneda_origen,
+                        moneda_destino=moneda_destino,
+                        monto=monto,
+                    )
+                except ValidationError:
+                    pass
     else:
         form = OperacionForm(
             cliente=cliente,
@@ -374,7 +403,6 @@ def operar(request):
         'simulacion': simulacion,
     }
     return render(request, 'operaciones/operar.html', context)
-
 
 @login_required
 def detalle_transaccion(request, transaccion_id):

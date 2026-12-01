@@ -1,5 +1,6 @@
 {% extends "layouts/base.html" %}
 {% load static formato_numeros %}
+
 {% block title %}Operar | Global Exchange{% endblock %}
 {% block page_title %}Operar / Cambiar Divisas{% endblock %}
 
@@ -106,12 +107,6 @@
         {{ form.monto.errors }}
       </div>
 
-      <div class="operation-field">
-        {{ form.medio_pago.label_tag }}
-        {{ form.medio_pago }}
-        {{ form.medio_pago.errors }}
-      </div>
-
       <button type="submit" name="accion" value="simular" class="operation-button operation-button-primary">
         Simular operación
       </button>
@@ -141,7 +136,7 @@
         {% endif %}
 
         <div class="operation-summary-row">
-          <span>Comisión ({{ simulacion.porcentaje_comision }}%):</span>
+          <span>Comisión ({{ simulacion.porcentaje_comision|fmt_num }}%):</span>
           <span>{{ simulacion.monto_comision|fmt_num }} {{ simulacion.moneda_comision }}</span>
         </div>
       </div>
@@ -162,6 +157,12 @@
         </div>
       </div>
 
+      <div class="operation-field" style="margin: 20px 0;">
+        {{ form.medio_pago.label_tag }}
+        {{ form.medio_pago }}
+        {{ form.medio_pago.errors }}
+      </div>
+
       <input type="hidden" name="tasa_id_simulada" value="{{ simulacion.tasa_id }}">
 
       <button type="submit" name="accion" value="confirmar" class="operation-button operation-button-success">
@@ -170,6 +171,7 @@
     {% endif %}
   </form>
 </div>
+
 <script src="{% static 'js/formato_miles.js' %}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
