@@ -132,22 +132,22 @@ class OperacionesViewsTestCase(TestCase):
 
     def test_simulador_calculo_compra_y_venta(self):
         """Verifica que la vista simular realice el cálculo exacto sin requerir autenticación previa."""
-        # 1. Simulación de Compra (100 USD * Precio Compra 7400 = 740.000 PYG)
-        response_compra = self.client.get(reverse('simulador'), {
-            'monto': '100',
-            'tasa_id': str(self.tasa.id),
-            'tipo_operacion': 'compra'
+        # Compra de USD (entrega 765.000 PYG -> recibe 100 USD a tasa venta 7.650)
+        resp_compra = self.client.get(reverse('simulador'), {
+            'monto': '765.000',
+            'moneda_origen': 'PYG',
+            'moneda_destino': 'USD',
         })
-        self.assertEqual(response_compra.status_code, 200)
-        resultado_compra = response_compra.context['resultado']
-        self.assertEqual(resultado_compra['monto_destino'], Decimal("740000.0000"))
+        self.assertEqual(resp_compra.status_code, 200)
+        resultado_compra = resp_compra.context['resultado']
+        self.assertEqual(resultado_compra['monto_destino'], Decimal("100.0000"))
 
-        # 2. Simulación de Venta (100 USD * Precio Venta 7650 = 765.000 PYG)
-        response_venta = self.client.get(reverse('simulador'), {
+        # Venta de USD (entrega 100 USD -> recibe 740.000 PYG a tasa compra 7.400)
+        resp_venta = self.client.get(reverse('simulador'), {
             'monto': '100',
-            'tasa_id': str(self.tasa.id),
-            'tipo_operacion': 'venta'
+            'moneda_origen': 'USD',
+            'moneda_destino': 'PYG',
         })
-        self.assertEqual(response_venta.status_code, 200)
-        resultado_venta = response_venta.context['resultado']
-        self.assertEqual(resultado_venta['monto_destino'], Decimal("765000.0000"))
+        self.assertEqual(resp_venta.status_code, 200)
+        resultado_venta = resp_venta.context['resultado']
+        self.assertEqual(resultado_venta['monto_destino'], Decimal("740000.0000"))

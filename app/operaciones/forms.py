@@ -73,6 +73,12 @@ class TasaDeCambioForm(forms.ModelForm):
         fields = ['moneda', 'tasa_base', 'margen_compra', 'margen_venta']
 
 
+class _MonedaChoiceField(forms.ModelChoiceField):
+    """Muestra la moneda con su código ISO y nombre (ej. `USD - Dólar estadounidense`)."""
+    def label_from_instance(self, obj):
+        return f"{obj.codigo} - {obj.nombre}"
+
+
 class _MedioPagoChoiceField(forms.ModelChoiceField):
     """Muestra el medio de pago con su número enmascarado (ej. `Tarjeta **** 1234`)."""
     def label_from_instance(self, obj):
@@ -101,7 +107,7 @@ class FiltroHistorialForm(forms.Form):
     hora_desde = forms.TimeField(required=False, widget=forms.TimeInput(attrs={'type': 'time'}))
     hora_hasta = forms.TimeField(required=False, widget=forms.TimeInput(attrs={'type': 'time'}))
     tipo = forms.ChoiceField(choices=[('', 'Todos')] + Transaccion.Tipo.choices, required=False)
-    moneda = forms.ChoiceField(choices=[('', 'Todas')], required=False)
+    moneda = _MonedaChoiceField(queryset=Moneda.objects.none(), required=False, empty_label='Todas')
     medio_pago = _MedioPagoChoiceField(queryset=MedioPago.objects.none(), required=False, empty_label='Todos')
     monto_pagado_min = forms.DecimalField(required=False, min_value=0)
     monto_pagado_max = forms.DecimalField(required=False, min_value=0)
@@ -124,16 +130,13 @@ class FiltroHistorialForm(forms.Form):
         super().__init__(*args, **kwargs)
         Usuario = get_user_model()
 
-        codigos = set(
-            Moneda.objects.filter(transacciones__in=transacciones).values_list('codigo', flat=True)
+        codigos_cruzados = (
+            set(c for c in transacciones.values_list('moneda_origen_codigo', flat=True) if c)
+            | set(c for c in transacciones.values_list('moneda_destino_codigo', flat=True) if c)
         )
-        codigos.update(
-            c for c in transacciones.values_list('moneda_origen_codigo', flat=True) if c
-        )
-        codigos.update(
-            c for c in transacciones.values_list('moneda_destino_codigo', flat=True) if c
-        )
-        self.fields['moneda'].choices = [('', 'Todas')] + [(c, c) for c in sorted(codigos)]
+        self.fields['moneda'].queryset = Moneda.objects.filter(
+            Q(transacciones__in=transacciones) | Q(codigo__in=codigos_cruzados)
+        ).distinct()
 
         self.fields['medio_pago'].queryset = MedioPago.objects.filter(transacciones__in=transacciones).distinct()
         self.fields['cajero'].queryset = Usuario.objects.filter(transacciones_atendidas__in=transacciones).distinct()
@@ -179,20 +182,13 @@ class FiltroHistorialForm(forms.Form):
 
         qs = transacciones.filter(**filtros)
 
-        codigo_moneda = datos.get('moneda')
-        if codigo_moneda:
-            if codigo_moneda == Transaccion.MONEDA_LOCAL:
-                qs = qs.filter(
-                    Q(moneda_origen_codigo='PYG')
-                    | Q(moneda_destino_codigo='PYG')
-                    | Q(moneda_origen_codigo='', tipo__in=[Transaccion.Tipo.COMPRA, Transaccion.Tipo.VENTA])
-                )
-            else:
-                qs = qs.filter(
-                    Q(moneda__codigo=codigo_moneda)
-                    | Q(moneda_origen_codigo=codigo_moneda)
-                    | Q(moneda_destino_codigo=codigo_moneda)
-                )
+        moneda = datos.get('moneda')
+        if moneda:
+            qs = qs.filter(
+                Q(moneda=moneda)
+                | Q(moneda_origen_codigo=moneda.codigo)
+                | Q(moneda_destino_codigo=moneda.codigo)
+            )
         return qs
 
 
