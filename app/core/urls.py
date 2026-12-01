@@ -15,9 +15,10 @@ from usuarios.views import KeycloakOIDCLogoutView
 urlpatterns = [
     #path('', TemplateView.as_view(template_name='home.html'), name='home'),
     path('admin/', admin.site.urls),
+    # Logout personalizado de Keycloak
+    path('oidc/logout/', KeycloakOIDCLogoutView.as_view(), name='oidc_logout'),
     # Rutas para la autenticación con Keycloak (mozilla-django-oidc)
     path('oidc/', include('mozilla_django_oidc.urls')),
-    path('oidc/logout/', KeycloakOIDCLogoutView.as_view(), name='oidc_logout'),
     path('', include('main.urls')),
     #ruta a app usuarios
     path('usuarios/', include('usuarios.urls')),
