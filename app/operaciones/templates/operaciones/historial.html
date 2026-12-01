@@ -1,5 +1,5 @@
 {% extends 'layouts/base.html' %}
-
+{% load static formato_numeros %}
 {% block title %}Historial de Transacciones - Global Exchange{% endblock %}
 {% block page_title %}Historial de Transacciones{% endblock %}
 
@@ -389,15 +389,15 @@
               </td>
               <td>
                 <span class="ht-badge {% if t.tipo == 'COMPRA' %}ht-badge-compra{% else %}ht-badge-venta{% endif %}">
-                  {{ t.get_tipo_display }} {{ t.moneda.codigo }}
+                  {{t.descripcion_operacion}}
                 </span>
               </td>
               <td>
                 <span class="ht-code">{{ t.medio_pago.numero_enmascarado }}</span>
                 <span class="ht-muted ht-medio-tipo">{{ t.medio_pago.get_tipo_display }}</span>
               </td>
-              <td class="ht-num">{{ t.monto_pagado|floatformat:"2g" }} <span class="ht-muted">{{ t.moneda_pagada }}</span></td>
-              <td class="ht-num">{{ t.monto_recibido|floatformat:"2g" }} <span class="ht-muted">{{ t.moneda_recibida }}</span></td>
+              <td class="ht-num">{{ t.monto_pagado|fmt_num}} <span class="ht-muted">{{ t.moneda_pagada }}</span></td>
+              <td class="ht-num">{{ t.monto_recibido|fmt_num }} <span class="ht-muted">{{ t.moneda_recibida }}</span></td>
               <td>{{ t.usuario.get_full_name|default:t.usuario.username }}</td>
               <td>
                 {% if t.cajero %}{{ t.cajero.get_full_name|default:t.cajero.username }}{% else %}<span class="ht-muted">—</span>{% endif %}

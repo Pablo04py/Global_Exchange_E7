@@ -1,24 +1,74 @@
 """Formularios de la aplicación operaciones."""
 
-from django.db.models import Q
+from decimal import Decimal
+import re
+
 from django import forms
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from mpagos.models import MedioPago
 from .models import Moneda, TasaDeCambio, Transaccion
+
+
+def parsear_monto_formateado(valor):
+    """Convierte '1.000.000' o '1.000.000,50' a string numérico estándar para DecimalField."""
+    if valor is None or isinstance(valor, (int, float, Decimal)):
+        return valor
+
+    texto = str(valor).strip().replace(' ', '')
+    if not texto:
+        return texto
+
+    if ',' in texto:
+        texto = texto.replace('.', '').replace(',', '.')
+    elif texto.count('.') > 1:
+        texto = texto.replace('.', '')
+    elif re.match(r'^\d{1,3}\.\d{3}$', texto):
+        texto = texto.replace('.', '')
+
+    return texto
+
+
+class MontoFormateadoField(forms.DecimalField):
+    """DecimalField renderizado como texto que acepta separadores de miles con punto."""
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault(
+            'widget',
+            forms.TextInput(attrs={
+                'inputmode': 'decimal',
+                'autocomplete': 'off',
+                'data-format-miles': 'true',
+                'placeholder': 'Ej. 1.000.000',
+            })
+        )
+        super().__init__(*args, **kwargs)
+
+    def to_python(self, value):
+        return super().to_python(parsear_monto_formateado(value))
+
+
+def opciones_monedas_operables(incluir_vacio=True):
+    """Construye las opciones de monedas disponibles incluyendo PYG."""
+    opciones = []
+    if incluir_vacio:
+        opciones.append(('', 'Seleccione una moneda'))
+    opciones.append(('PYG', 'PYG - Guaraní'))
+    monedas = Moneda.objects.filter(habilitada=True).exclude(codigo='PYG').order_by('codigo')
+    for m in monedas:
+        opciones.append((m.codigo, f"{m.codigo} - {m.nombre}"))
+    return opciones
+
 
 class MonedaForm(forms.ModelForm):
     """Formulario de alta y edición de monedas."""
     class Meta:
-        """Campos: código ISO 4217, nombre y si está habilitada."""
         model = Moneda
         fields = ['codigo', 'nombre', 'habilitada']
-
 
 
 class TasaDeCambioForm(forms.ModelForm):
     """Formulario para registrar una nueva tasa de cambio de una moneda."""
     class Meta:
-        """Campos: moneda, tasa base, margen de compra y margen de venta."""
         model = TasaDeCambio
         fields = ['moneda', 'tasa_base', 'margen_compra', 'margen_venta']
 
@@ -26,34 +76,24 @@ class TasaDeCambioForm(forms.ModelForm):
 class _MedioPagoChoiceField(forms.ModelChoiceField):
     """Muestra el medio de pago con su número enmascarado (ej. `Tarjeta **** 1234`)."""
     def label_from_instance(self, obj):
-        """Devuelve `tipo número_enmascarado`."""
-
         if obj.tipo == 'EFECTIVO':
             return 'Efectivo en caja'
 
-        if(obj.tipo == 'TARJETA' and obj.stripe_payment_method_id):
+        if obj.tipo == 'TARJETA' and obj.stripe_payment_method_id:
             marca = (obj.marca_tarjeta.title() if obj.marca_tarjeta else 'Tarjeta')
-            return (f"{marca} {obj.numero_enmascarado}")
+            return f"{marca} {obj.numero_enmascarado}"
 
         return f"{obj.get_tipo_display()} {obj.numero_enmascarado}"
 
 
 class _UsuarioChoiceField(forms.ModelChoiceField):
-    """Muestra a un usuario (cajero u operador) por su nombre completo o, si no lo tiene, por su email o `username`."""
+    """Muestra a un usuario por su nombre completo o, si no lo tiene, por su email o `username`."""
     def label_from_instance(self, obj):
-        """Devuelve el nombre completo del usuario o su `username`."""
         return obj.get_full_name() or obj.email or obj.username
 
 
 class FiltroHistorialForm(forms.Form):
-    """Filtros del historial de transacciones del cliente (solo lectura, vía GET).
-
-    Las opciones de moneda, medio de pago, cajero y "operado por" se
-    construyen a partir de las transacciones del cliente activo, de modo que
-    un identificador ajeno enviado en la URL no es una opción válida.
-
-    Todos los campos son opcionales; los que no se completan no filtran.
-    """
+    """Filtros del historial de transacciones del cliente (solo lectura, vía GET)."""
     SI_NO_CHOICES = [('', 'Todas'), ('si', 'Sí'), ('no', 'No')]
 
     fecha_desde = forms.DateField(required=False, widget=forms.DateInput(attrs={'type': 'date'}))
@@ -61,7 +101,7 @@ class FiltroHistorialForm(forms.Form):
     hora_desde = forms.TimeField(required=False, widget=forms.TimeInput(attrs={'type': 'time'}))
     hora_hasta = forms.TimeField(required=False, widget=forms.TimeInput(attrs={'type': 'time'}))
     tipo = forms.ChoiceField(choices=[('', 'Todos')] + Transaccion.Tipo.choices, required=False)
-    moneda = forms.ModelChoiceField(queryset=Moneda.objects.none(), required=False, empty_label='Todas')
+    moneda = forms.ChoiceField(choices=[('', 'Todas')], required=False)
     medio_pago = _MedioPagoChoiceField(queryset=MedioPago.objects.none(), required=False, empty_label='Todos')
     monto_pagado_min = forms.DecimalField(required=False, min_value=0)
     monto_pagado_max = forms.DecimalField(required=False, min_value=0)
@@ -73,7 +113,6 @@ class FiltroHistorialForm(forms.Form):
     operado_por = _UsuarioChoiceField(queryset=get_user_model().objects.none(), required=False, empty_label='Todos')
     estado = forms.ChoiceField(choices=[('', 'Todos')] + Transaccion.Estado.choices, required=False)
 
-    # (campo "desde", campo "hasta") que deben formar un rango válido
     RANGOS = [
         ('fecha_desde', 'fecha_hasta'),
         ('hora_desde', 'hora_hasta'),
@@ -82,14 +121,20 @@ class FiltroHistorialForm(forms.Form):
     ]
 
     def __init__(self, *args, transacciones, **kwargs):
-        """Limita las opciones del formulario a las transacciones del cliente activo.
-
-        Args:
-            transacciones: QuerySet de `Transaccion` del cliente activo.
-        """
         super().__init__(*args, **kwargs)
         Usuario = get_user_model()
-        self.fields['moneda'].queryset = Moneda.objects.filter(transacciones__in=transacciones).distinct()
+
+        codigos = set(
+            Moneda.objects.filter(transacciones__in=transacciones).values_list('codigo', flat=True)
+        )
+        codigos.update(
+            c for c in transacciones.values_list('moneda_origen_codigo', flat=True) if c
+        )
+        codigos.update(
+            c for c in transacciones.values_list('moneda_destino_codigo', flat=True) if c
+        )
+        self.fields['moneda'].choices = [('', 'Todas')] + [(c, c) for c in sorted(codigos)]
+
         self.fields['medio_pago'].queryset = MedioPago.objects.filter(transacciones__in=transacciones).distinct()
         self.fields['cajero'].queryset = Usuario.objects.filter(transacciones_atendidas__in=transacciones).distinct()
         self.fields['operado_por'].queryset = Usuario.objects.filter(
@@ -97,14 +142,6 @@ class FiltroHistorialForm(forms.Form):
         ).distinct()
 
     def clean(self):
-        """Valida que en cada rango el valor "desde" no supere al "hasta".
-
-        Si un rango es inválido se descartan ambos extremos, para que ese
-        rango no filtre de forma parcial.
-
-        Returns:
-            dict: Datos limpios del formulario.
-        """
         cleaned_data = super().clean()
         for campo_desde, campo_hasta in self.RANGOS:
             desde = cleaned_data.get(campo_desde)
@@ -115,26 +152,13 @@ class FiltroHistorialForm(forms.Form):
         return cleaned_data
 
     def filtrar(self, transacciones):
-        """Aplica al QuerySet los filtros que tengan un valor válido.
-
-        Se usa `cleaned_data`, por lo que un campo con error se ignora y no
-        amplía ni altera el conjunto de transacciones del cliente activo.
-
-        Args:
-            transacciones: QuerySet de `Transaccion` del cliente activo.
-
-        Returns:
-            QuerySet: Transacciones filtradas.
-        """
         datos = getattr(self, 'cleaned_data', {})
-        # campo del formulario -> lookup del ORM
         lookups = {
             'fecha_desde': 'fecha__date__gte',
             'fecha_hasta': 'fecha__date__lte',
             'hora_desde': 'fecha__time__gte',
             'hora_hasta': 'fecha__time__lte',
             'tipo': 'tipo',
-            'moneda': 'moneda',
             'medio_pago': 'medio_pago',
             'monto_pagado_min': 'monto_pagado__gte',
             'monto_pagado_max': 'monto_pagado__lte',
@@ -152,25 +176,42 @@ class FiltroHistorialForm(forms.Form):
         }
         if datos.get('facturada'):
             filtros['facturada'] = datos['facturada'] == 'si'
-        return transacciones.filter(**filtros)
+
+        qs = transacciones.filter(**filtros)
+
+        codigo_moneda = datos.get('moneda')
+        if codigo_moneda:
+            if codigo_moneda == Transaccion.MONEDA_LOCAL:
+                qs = qs.filter(
+                    Q(moneda_origen_codigo='PYG')
+                    | Q(moneda_destino_codigo='PYG')
+                    | Q(moneda_origen_codigo='', tipo__in=[Transaccion.Tipo.COMPRA, Transaccion.Tipo.VENTA])
+                )
+            else:
+                qs = qs.filter(
+                    Q(moneda__codigo=codigo_moneda)
+                    | Q(moneda_origen_codigo=codigo_moneda)
+                    | Q(moneda_destino_codigo=codigo_moneda)
+                )
+        return qs
+
+
 class OperacionForm(forms.Form):
-
-    tipo_operacion = forms.ChoiceField(
-        choices=Transaccion.Tipo.choices,
-        label="Tipo de operación"
+    moneda_origen = forms.ChoiceField(
+        choices=[],
+        label="Moneda que entrega"
     )
 
-    moneda = forms.ModelChoiceField(
-        queryset=Moneda.objects.none(),
-        label="Moneda",
-        empty_label="Seleccione una moneda"
+    moneda_destino = forms.ChoiceField(
+        choices=[],
+        label="Moneda que recibe"
     )
 
-    monto = forms.DecimalField(
+    monto = MontoFormateadoField(
         max_digits=18,
         decimal_places=4,
-        min_value=0.0001,
-        label="Monto"
+        min_value=Decimal('0.0001'),
+        label="Monto a entregar"
     )
 
     medio_pago = _MedioPagoChoiceField(
@@ -179,7 +220,7 @@ class OperacionForm(forms.Form):
         empty_label="Seleccione un medio de pago"
     )
 
-    tasa_id_simulada = forms.UUIDField(
+    tasa_id_simulada = forms.CharField(
         required=False,
         widget=forms.HiddenInput()
     )
@@ -187,38 +228,43 @@ class OperacionForm(forms.Form):
     def __init__(self, *args, cliente=None, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['moneda'].queryset = (
-            Moneda.objects
-            .filter(habilitada=True)
-            .distinct()
-        )
+        opciones = opciones_monedas_operables(incluir_vacio=True)
+        self.fields['moneda_origen'].choices = opciones
+        self.fields['moneda_destino'].choices = opciones
 
         if cliente:
             self.fields['medio_pago'].queryset = (
                 MedioPago.objects
-                .filter(
-                    cliente=cliente,
-                    activo=True
-                )
+                .filter(cliente=cliente, activo=True)
                 .filter(
                     Q(tipo__in=['SIPAP', 'EFECTIVO'])
-                    |
-                    Q(
-                        tipo='TARJETA',
-                        stripe_payment_method_id__isnull=False
-                    )
+                    | Q(tipo='TARJETA', stripe_payment_method_id__isnull=False)
                 )
-                .exclude(
-                    tipo='TARJETA',
-                    stripe_payment_method_id=''
-                )
-                .order_by(
-                    '-es_predeterminado',
-                    '-creado_en'
-                )
+                .exclude(tipo='TARJETA', stripe_payment_method_id='')
+                .order_by('-es_predeterminado', '-creado_en')
             )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        origen = cleaned_data.get('moneda_origen')
+        destino = cleaned_data.get('moneda_destino')
+        medio_pago = cleaned_data.get('medio_pago')
+
+        if origen and destino and origen == destino:
+            self.add_error('moneda_destino', "La moneda que recibe debe ser distinta a la moneda que entrega.")
+
+        if medio_pago and medio_pago.tipo == 'TARJETA' and origen and origen != Transaccion.MONEDA_LOCAL:
+            self.add_error(
+                'medio_pago',
+                "El pago con tarjeta (Stripe) solo está disponible cuando entrega Guaraníes (PYG). "
+                "Para cambiar entre divisas extranjeras seleccione Efectivo o Transferencia SIPAP."
+            )
+
+        return cleaned_data
+
+
 class CajaOperacionForm(OperacionForm):
-    """Operación presencial: no se elige un medio guardado, solo la forma de pago."""
+    """Operación presencial: se selecciona la forma de pago en mostrador."""
     forma_pago = forms.ChoiceField(
         choices=MedioPago.TIPO_CHOICES, initial='EFECTIVO', label="Forma de pago"
     )

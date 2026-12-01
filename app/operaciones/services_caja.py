@@ -1,5 +1,5 @@
-from django.db import transaction
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from mpagos.models import MedioPago
 
 from . import caja_gateway
@@ -13,7 +13,6 @@ NOMBRES_MEDIO_CAJA = {
     'TARJETA': 'Tarjeta (POS de caja)',
     'SIPAP': 'Transferencia (caja)',
 }
-
 
 
 def obtener_medio_pago_caja(cliente, cajero, tipo):
@@ -34,22 +33,41 @@ def obtener_medio_pago_caja(cliente, cajero, tipo):
 
 
 @transaction.atomic
-def operar_en_caja(cajero, cliente, tipo_operacion, moneda, monto,
-                   tasa_id_simulada, forma_pago='EFECTIVO'):
+def operar_en_caja(
+    cajero,
+    cliente,
+    tipo_operacion=None,
+    moneda=None,
+    monto=None,
+    tasa_id_simulada=None,
+    forma_pago='EFECTIVO',
+    *,
+    moneda_origen=None,
+    moneda_destino=None,
+):
     """Crea y confirma una operación presencial en un solo paso atómico."""
     sesion = caja_gateway.obtener_sesion_abierta(cajero, bloquear=True)
     medio_pago = obtener_medio_pago_caja(cliente, cajero, forma_pago)
 
     tx = crear_transaccion(
-        usuario=cajero, cliente=cliente, tipo_operacion=tipo_operacion,
-        moneda=moneda, monto=monto, medio_pago=medio_pago,
-        tasa_id_simulada=tasa_id_simulada, canal=Transaccion.Canal.CAJA,
+        usuario=cajero,
+        cliente=cliente,
+        tipo_operacion=tipo_operacion,
+        moneda=moneda,
+        monto=monto,
+        medio_pago=medio_pago,
+        tasa_id_simulada=tasa_id_simulada,
+        canal=Transaccion.Canal.CAJA,
+        moneda_origen=moneda_origen,
+        moneda_destino=moneda_destino,
     )
     tx.cajero = cajero
     tx.save(update_fields=['cajero'])
 
     cambiar_estado_transaccion(
-        tx, Transaccion.Estado.PAGADA, cajero,
+        tx,
+        Transaccion.Estado.PAGADA,
+        cajero,
         motivo=f"Operación presencial en {sesion.caja} ({medio_pago.get_tipo_display()})",
     )
     caja_gateway.registrar_movimiento(sesion, tx)

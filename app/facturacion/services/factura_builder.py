@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-
+from decimal import Decimal, ROUND_HALF_UP
 from clientes.models import Cliente
 from operaciones.models import Transaccion
 
@@ -23,21 +23,19 @@ def decimal_a_texto(valor):
 def obtener_monto_factura(transaccion):
     """
     Obtiene el monto total de la operación que será facturado en PYG.
-
-    COMPRA:
-        El cliente entrega PYG y recibe divisa.
-        Se factura el monto entregado en PYG.
-
-    VENTA:
-        El cliente entrega divisa y recibe PYG luego de la comisión.
-        Se factura el monto recibido en PYG.
     """
-
     if transaccion.tipo == Transaccion.Tipo.COMPRA:
         return transaccion.monto_pagado
 
     if transaccion.tipo == Transaccion.Tipo.VENTA:
         return transaccion.monto_recibido
+
+    if transaccion.tipo == Transaccion.Tipo.CAMBIO:
+        precio_compra_origen = transaccion.tasa_referencia.calcular_precio_compra()
+        monto_pyg = (Decimal(transaccion.monto_pagado) * precio_compra_origen).quantize(
+            Decimal('0.01'), rounding=ROUND_HALF_UP
+        )
+        return monto_pyg
 
     raise ValidationError(
         'Tipo de transacción no soportado para facturación.'
@@ -48,15 +46,10 @@ def obtener_tipo_transaccion_sifen(transaccion):
     """
     Devuelve iTipTra visto desde Global Exchange, que es el emisor.
     """
-
-    if transaccion.tipo == Transaccion.Tipo.COMPRA:
-        # El cliente compra divisa.
-        # Global Exchange vende divisa.
+    if transaccion.tipo in (Transaccion.Tipo.COMPRA, Transaccion.Tipo.CAMBIO):
         return '5'
 
     if transaccion.tipo == Transaccion.Tipo.VENTA:
-        # El cliente vende divisa.
-        # Global Exchange compra divisa.
         return '6'
 
     raise ValidationError(
@@ -68,12 +61,14 @@ def obtener_descripcion_operacion(transaccion):
     """
     Descripción vista desde el emisor Global Exchange.
     """
-
     if transaccion.tipo == Transaccion.Tipo.COMPRA:
-        return f'Venta de divisas {transaccion.moneda.codigo}'
+        return f'Venta de divisas {transaccion.moneda_recibida}'
 
     if transaccion.tipo == Transaccion.Tipo.VENTA:
-        return f'Compra de divisas {transaccion.moneda.codigo}'
+        return f'Compra de divisas {transaccion.moneda_pagada}'
+
+    if transaccion.tipo == Transaccion.Tipo.CAMBIO:
+        return f'Cambio de divisas {transaccion.moneda_pagada} a {transaccion.moneda_recibida}'
 
     raise ValidationError(
         'Tipo de transacción no soportado.'
@@ -82,16 +77,14 @@ def obtener_descripcion_operacion(transaccion):
 
 def obtener_codigo_item(transaccion):
     if transaccion.tipo == Transaccion.Tipo.COMPRA:
-        prefijo = 'VD'
-    elif transaccion.tipo == Transaccion.Tipo.VENTA:
-        prefijo = 'CD'
-    else:
-        raise ValidationError(
-            'Tipo de transacción no soportado.'
-        )
-
-    return f'GE-{prefijo}-{transaccion.moneda.codigo}'
-
+        return f'GE-VD-{transaccion.moneda_recibida}'
+    if transaccion.tipo == Transaccion.Tipo.VENTA:
+        return f'GE-CD-{transaccion.moneda_pagada}'
+    if transaccion.tipo == Transaccion.Tipo.CAMBIO:
+        return f'GE-CB-{transaccion.moneda_pagada}-{transaccion.moneda_recibida}'
+    raise ValidationError(
+        'Tipo de transacción no soportado.'
+    )
 
 def obtener_indicador_presencia(transaccion):
     """

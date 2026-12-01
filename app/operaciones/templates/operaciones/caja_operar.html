@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %}
-
+{% load static formato_numeros %}
 {% block title %}Operar en caja | Global Exchange{% endblock %}
 {% block page_title %}Operar en caja{% endblock %}
 
@@ -9,7 +9,7 @@
   <div style="background: #DBEAFE; border: 1px solid #BFDBFE; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; font-size: 14px; color: #1E3A8A;">
     <div><strong>{{ cliente.nombre_o_denominacion }}</strong> — {{ cliente.get_categoria_display }}</div>
     <div style="font-size: 13px; margin-top: 2px;">
-      Doc.: {{ cliente.documento }} · Caja: {{ sesion.caja }} · Pago en efectivo
+      Doc.: {{ cliente.documento }} · Caja: {{ sesion.caja }}
     </div>
     <a href="{% url 'caja_buscar_cliente' %}" style="font-size: 12px; color: #2563EB;">Cambiar de cliente</a>
   </div>
@@ -25,16 +25,23 @@
     {% endif %}
 
     <div style="display: flex; flex-direction: column; gap: 16px;">
-      <div>
-        {{ form.tipo_operacion.label_tag }}
-        {{ form.tipo_operacion }}
-        {{ form.tipo_operacion.errors }}
-      </div>
+      <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: end;">
+        <div>
+          <label for="id_moneda_origen">Moneda que entrega el cliente:</label>
+          {{ form.moneda_origen }}
+          {{ form.moneda_origen.errors }}
+        </div>
 
-      <div>
-        {{ form.moneda.label_tag }}
-        {{ form.moneda }}
-        {{ form.moneda.errors }}
+        <button type="button" id="btn-swap-caja" title="Invertir monedas"
+                style="height: 38px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 8px; background: #F8FAFC; cursor: pointer; font-size: 16px;">
+          ⇄
+        </button>
+
+        <div>
+          <label for="id_moneda_destino">Moneda que recibe el cliente:</label>
+          {{ form.moneda_destino }}
+          {{ form.moneda_destino.errors }}
+        </div>
       </div>
 
       <div>
@@ -42,7 +49,7 @@
         {{ form.monto }}
         {{ form.monto.errors }}
       </div>
-      
+
       <div>
         {{ form.forma_pago.label_tag }}
         {{ form.forma_pago }}
@@ -62,26 +69,40 @@
 
     <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: #475569;">
       <div style="display: flex; justify-content: space-between;">
-        <span>Tasa aplicada:</span>
-        <strong>{{ simulacion.tasa_aplicada }}</strong>
+        <span>Operación:</span>
+        <strong>{{ simulacion.tipo_operacion_display }} ({{ simulacion.moneda_origen }} → {{ simulacion.moneda_destino }})</strong>
       </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>Tasa aplicada:</span>
+        <strong>{{ simulacion.tasa_aplicada|fmt_num}}</strong>
+      </div>
+      {% if simulacion.tasa_compra_origen and simulacion.tasa_venta_destino %}
+      <div style="display: flex; justify-content: space-between;">
+        <span>Referencia vía PYG:</span>
+        <span>Compra {{ simulacion.moneda_origen }}: {{ simulacion.tasa_compra_origen|fmt_num }} · Venta {{ simulacion.moneda_destino }}: {{ simulacion.tasa_venta_destino|fmt_num }}</span>
+      </div>
+      {% endif %}
     </div>
 
     <div style="background: #F8FAFC; border: 1px solid #E5E9F0; border-radius: 10px; padding: 16px; margin: 16px 0; font-size: 14px;">
       <div style="margin-bottom: 8px;">
         <span style="color: #6B7A99;">El cajero RECIBE del cliente:</span><br>
-        <strong style="font-size: 20px; color: #1A2840;">{{ simulacion.monto_origen }} {{ simulacion.moneda_origen }}</strong>
+        <strong style="font-size: 20px; color: #1A2840;">{{ simulacion.monto_origen|fmt_num }} {{ simulacion.moneda_origen }}</strong>
       </div>
       <div>
         <span style="color: #6B7A99;">El cajero ENTREGA al cliente:</span><br>
-        <strong style="font-size: 20px; color: #059669;">{{ simulacion.monto_destino }} {{ simulacion.moneda_destino }}</strong>
+        <strong style="font-size: 20px; color: #059669;">{{ simulacion.monto_destino|fmt_num }} {{ simulacion.moneda_destino }}</strong>
       </div>
     </div>
 
     {% if not simulacion.en_efectivo %}
     <div style="background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #92400E; margin-bottom: 12px;">
-      Pago sin efectivo: confirme en el POS o en el banco que el cobro se acreditó antes de confirmar.
-      El guaraní no se descuenta ni se suma a la caja; la divisa extranjera sí.
+      {% if simulacion.involucra_pyg %}
+        Pago sin efectivo: confirme en el POS o en el banco que el cobro se acreditó antes de confirmar.
+        El guaraní no se descuenta ni se suma a la caja; la divisa extranjera sí.
+      {% else %}
+        Operación entre divisas extranjeras: ambas divisas extranjeras mueven el stock físico de la caja.
+      {% endif %}
     </div>
     {% endif %}
 
@@ -96,4 +117,19 @@
     {% endif %}
   </form>
 </div>
+<script src="{% static 'js/formato_miles.js' %}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const swapBtn = document.getElementById('btn-swap-caja');
+    const origen = document.getElementById('id_moneda_origen');
+    const destino = document.getElementById('id_moneda_destino');
+    if (swapBtn && origen && destino) {
+      swapBtn.addEventListener('click', function () {
+        const tmp = origen.value;
+        origen.value = destino.value;
+        destino.value = tmp;
+      });
+    }
+  });
+</script>
 {% endblock %}
