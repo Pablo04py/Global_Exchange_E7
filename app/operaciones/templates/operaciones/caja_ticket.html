@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %}
-
+{% load static formato_numeros %}
 {% block title %}Comprobante | Global Exchange{% endblock %}
 {% block page_title %}Comprobante de operación{% endblock %}
 
@@ -17,11 +17,11 @@
       <div style="display: flex; justify-content: space-between;"><span>ID:</span><strong style="font-size: 11px;">{{ transaccion.id }}</strong></div>
       <div style="display: flex; justify-content: space-between;"><span>Cliente:</span><strong>{{ transaccion.cliente.nombre_o_denominacion }}</strong></div>
       <div style="display: flex; justify-content: space-between;"><span>Documento:</span><strong>{{ transaccion.cliente.documento }}</strong></div>
-      <div style="display: flex; justify-content: space-between;"><span>Operación:</span><strong>{{ transaccion.get_tipo_display }} {{ transaccion.moneda.codigo }}</strong></div>
-      <div style="display: flex; justify-content: space-between;"><span>Recibido del cliente:</span><strong>{{ transaccion.monto_pagado }} {{ transaccion.moneda_pagada }}</strong></div>
-      <div style="display: flex; justify-content: space-between;"><span>Entregado al cliente:</span><strong>{{ transaccion.monto_recibido }} {{ transaccion.moneda_recibida }}</strong></div>
-      <div style="display: flex; justify-content: space-between;"><span>Tasa aplicada:</span><strong>{{ transaccion.tasa_aplicada }}</strong></div>
-      <div style="display: flex; justify-content: space-between;"><span>Comisión:</span><strong>{{ transaccion.porcentaje_comision }} % ({{ transaccion.monto_comision }} {{ transaccion.moneda_comision }})</strong></div>
+      <div style="display: flex; justify-content: space-between;"><span>Operación:</span><strong>{{ transaccion.descripcion_operacion}}</strong></div>
+      <div style="display: flex; justify-content: space-between;"><span>Recibido del cliente:</span><strong>{{ transaccion.monto_pagado|fmt_num }} {{ transaccion.moneda_pagada }}</strong></div>
+      <div style="display: flex; justify-content: space-between;"><span>Entregado al cliente:</span><strong>{{ transaccion.monto_recibido|fmt_num }} {{ transaccion.moneda_recibida }}</strong></div>
+      <div style="display: flex; justify-content: space-between;"><span>Tasa aplicada:</span><strong>{{ transaccion.tasa_aplicada|fmt_num }}</strong></div>
+      <div style="display: flex; justify-content: space-between;"><span>Comisión:</span><strong>{{ transaccion.porcentaje_comision|fmt_num }} % ({{ transaccion.monto_comision|fmt_num }} {{ transaccion.moneda_comision }})</strong></div>
       <div style="display: flex; justify-content: space-between;"><span>Medio de pago:</span><strong>{{ transaccion.medio_pago.get_tipo_display }}</strong></div>
       <div style="display: flex; justify-content: space-between;"><span>Cajero:</span><strong>{{ transaccion.cajero.get_full_name|default:transaccion.cajero.username }}</strong></div>
       <div style="display: flex; justify-content: space-between;"><span>Estado:</span><strong>{{ transaccion.get_estado_display }}</strong></div>

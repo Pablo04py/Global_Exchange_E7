@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %}
-
+{% load static formato_numeros %}
 {% block title %}Historial del día | Global Exchange{% endblock %}
 {% block page_title %}Historial del día{% endblock %}
 
@@ -34,9 +34,9 @@
           <tr style="border-bottom: 1px solid #E5E9F0;">
             <td style="padding: 12px; color: #475569;">{{ t.fecha|date:"H:i" }}</td>
             <td style="padding: 12px; font-weight: 700; color: #1A2840;">{{ t.cliente.nombre_o_denominacion }}</td>
-            <td style="padding: 12px; color: #475569;">{{ t.get_tipo_display }} {{ t.moneda.codigo }}</td>
-            <td style="padding: 12px; color: #475569;">{{ t.monto_pagado }} {{ t.moneda_pagada }}</td>
-            <td style="padding: 12px; color: #475569;">{{ t.monto_recibido }} {{ t.moneda_recibida }}</td>
+            <td style="padding: 12px; color: #475569;">{{ t.descripcion_operacion }}</td>
+            <td style="padding: 12px; color: #475569;">{{ t.monto_pagado|fmt_num}} {{ t.moneda_pagada }}</td>
+            <td style="padding: 12px; color: #475569;">{{ t.monto_recibido|fmt_num }} {{ t.moneda_recibida }}</td>
             <td style="padding: 12px; color: #475569;">{{ t.medio_pago.get_tipo_display }}</td>
             <td style="padding: 12px; color: #475569;">{{ t.get_estado_display }}</td>
             <td style="padding: 12px; text-align: right;">

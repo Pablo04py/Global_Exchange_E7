@@ -1,192 +1,73 @@
 {% extends "layouts/base.html" %}
-
-{% block title %}
-Operar | Global Exchange
-{% endblock %}
-
-{% block page_title %}
-Operar / Cambiar Divisas
-{% endblock %}
+{% load static formato_numeros %}
+{% block title %}Operar | Global Exchange{% endblock %}
+{% block page_title %}Operar / Cambiar Divisas{% endblock %}
 
 {% block content %}
 <style>
-  .operation-page {
-    max-width: 720px;
-    margin: 0 auto;
-  }
-
+  .operation-page { max-width: 720px; margin: 0 auto; }
   .operation-client {
-    background: #DBEAFE;
-    border: 1px solid #BFDBFE;
-    border-radius: 12px;
-    padding: 15px 18px;
-    margin-bottom: 20px;
-    color: #1E3A8A;
-    font-size: 14px;
+    background: #DBEAFE; border: 1px solid #BFDBFE; border-radius: 12px;
+    padding: 15px 18px; margin-bottom: 20px; color: #1E3A8A; font-size: 14px;
   }
-
   .operation-card {
-    background: #FFFFFF;
-    border: 1px solid #E5E9F0;
-    border-radius: 14px;
-    padding: 24px;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    background: #FFFFFF; border: 1px solid #E5E9F0; border-radius: 14px;
+    padding: 24px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
   }
-
-  .operation-fields {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+  .operation-fields { display: flex; flex-direction: column; gap: 16px; }
+  .operation-pair-row {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: end;
   }
-
+  .operation-swap-btn {
+    height: 42px; width: 42px; border: 1px solid #CBD5E1; border-radius: 8px;
+    background: #F8FAFC; color: #1E293B; cursor: pointer; font-size: 18px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .operation-swap-btn:hover { background: #EFF6FF; border-color: #2563EB; color: #2563EB; }
   .operation-field label {
-    display: block;
-    margin-bottom: 6px;
-    color: #334155;
-    font-size: 13px;
-    font-weight: 600;
+    display: block; margin-bottom: 6px; color: #334155; font-size: 13px; font-weight: 600;
   }
-
-  .operation-field input,
-  .operation-field select {
-    width: 100%;
-    min-height: 42px;
-    box-sizing: border-box;
-    border: 1px solid #CBD5E1;
-    border-radius: 8px;
-    padding: 9px 12px;
-    background: #FFFFFF;
-    color: #1E293B;
-    font-size: 14px;
-    outline: none;
-    transition: border-color .15s ease, box-shadow .15s ease;
+  .operation-field input, .operation-field select {
+    width: 100%; min-height: 42px; box-sizing: border-box; border: 1px solid #CBD5E1;
+    border-radius: 8px; padding: 9px 12px; background: #FFFFFF; color: #1E293B; font-size: 14px;
   }
-
-  .operation-field input:focus,
-  .operation-field select:focus {
-    border-color: #2563EB;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, .10);
+  .operation-field input:focus, .operation-field select:focus {
+    border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37, 99, 235, .10); outline: none;
   }
-
-  .operation-field .errorlist,
-  .operation-error .errorlist {
-    margin: 6px 0 0;
-    padding-left: 18px;
-    color: #B91C1C;
-    font-size: 12px;
+  .operation-field .errorlist, .operation-error .errorlist {
+    margin: 6px 0 0; padding-left: 18px; color: #B91C1C; font-size: 12px;
   }
-
   .operation-error {
-    background: #FEE2E2;
-    border: 1px solid #FCA5A5;
-    border-radius: 8px;
-    padding: 12px 16px;
-    color: #991B1B;
-    font-size: 13px;
-    margin-bottom: 16px;
+    background: #FEE2E2; border: 1px solid #FCA5A5; border-radius: 8px;
+    padding: 12px 16px; color: #991B1B; font-size: 13px; margin-bottom: 16px;
   }
-
   .operation-button {
-    width: 100%;
-    border: none;
-    border-radius: 8px;
-    padding: 12px 16px;
-    color: #FFFFFF;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: opacity .15s ease, transform .05s ease;
+    width: 100%; border: none; border-radius: 8px; padding: 12px 16px;
+    color: #FFFFFF; font-size: 14px; font-weight: 700; cursor: pointer;
   }
-
-  .operation-button:hover {
-    opacity: .92;
-  }
-
-  .operation-button:active {
-    transform: translateY(1px);
-  }
-
-  .operation-button-primary {
-    background: #2563EB;
-  }
-
-  .operation-button-success {
-    background: #059669;
-  }
-
-  .operation-divider {
-    margin: 26px 0;
-    border: 0;
-    border-top: 1px solid #E5E9F0;
-  }
-
-  .operation-summary-title {
-    margin: 0 0 14px;
-    color: #1A2840;
-    font-size: 16px;
-    font-weight: 700;
-  }
-
-  .operation-summary-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    color: #475569;
-    font-size: 13px;
-  }
-
-  .operation-summary-row {
-    display: flex;
-    justify-content: space-between;
-    gap: 20px;
-  }
-
+  .operation-button-primary { background: #2563EB; }
+  .operation-button-success { background: #059669; }
+  .operation-divider { margin: 26px 0; border: 0; border-top: 1px solid #E5E9F0; }
+  .operation-summary-title { margin: 0 0 14px; color: #1A2840; font-size: 16px; font-weight: 700; }
+  .operation-summary-meta { display: flex; flex-direction: column; gap: 9px; color: #475569; font-size: 13px; }
+  .operation-summary-row { display: flex; justify-content: space-between; gap: 20px; }
   .operation-summary-box {
-    margin: 16px 0;
-    padding: 16px;
-    background: #F8FAFC;
-    border: 1px solid #E5E9F0;
-    border-radius: 10px;
+    margin: 16px 0; padding: 16px; background: #F8FAFC; border: 1px solid #E5E9F0; border-radius: 10px;
   }
-
   .operation-summary-block + .operation-summary-block {
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid #E2E8F0;
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid #E2E8F0;
   }
-
-  .operation-summary-label {
-    display: block;
-    margin-bottom: 4px;
-    color: #64748B;
-    font-size: 13px;
-  }
-
-  .operation-summary-amount {
-    display: block;
-    color: #1A2840;
-    font-size: 21px;
-    font-weight: 700;
-  }
-
-  .operation-summary-receive {
-    color: #059669;
-  }
+  .operation-summary-label { display: block; margin-bottom: 4px; color: #64748B; font-size: 13px; }
+  .operation-summary-amount { display: block; color: #1A2840; font-size: 21px; font-weight: 700; }
+  .operation-summary-receive { color: #059669; }
 
   @media (max-width: 640px) {
-    .operation-card {
-      padding: 18px;
-    }
-
-    .operation-summary-row {
-      flex-direction: column;
-      gap: 3px;
-    }
+    .operation-pair-row { grid-template-columns: 1fr; }
+    .operation-swap-btn { width: 100%; }
   }
 </style>
 
 <div class="operation-page">
-
   <div class="operation-client">
     Cliente activo:
     <strong>{{ cliente.nombre_o_denominacion }}</strong>
@@ -197,22 +78,26 @@ Operar / Cambiar Divisas
     {% csrf_token %}
 
     {% if form.non_field_errors %}
-      <div class="operation-error">
-        {{ form.non_field_errors }}
-      </div>
+      <div class="operation-error">{{ form.non_field_errors }}</div>
     {% endif %}
 
     <div class="operation-fields">
-      <div class="operation-field">
-        {{ form.tipo_operacion.label_tag }}
-        {{ form.tipo_operacion }}
-        {{ form.tipo_operacion.errors }}
-      </div>
+      <div class="operation-pair-row">
+        <div class="operation-field">
+          {{ form.moneda_origen.label_tag }}
+          {{ form.moneda_origen }}
+          {{ form.moneda_origen.errors }}
+        </div>
 
-      <div class="operation-field">
-        {{ form.moneda.label_tag }}
-        {{ form.moneda }}
-        {{ form.moneda.errors }}
+        <button type="button" id="btn-swap-monedas" class="operation-swap-btn" title="Invertir monedas">
+          ⇄
+        </button>
+
+        <div class="operation-field">
+          {{ form.moneda_destino.label_tag }}
+          {{ form.moneda_destino }}
+          {{ form.moneda_destino.errors }}
+        </div>
       </div>
 
       <div class="operation-field">
@@ -227,12 +112,7 @@ Operar / Cambiar Divisas
         {{ form.medio_pago.errors }}
       </div>
 
-      <button
-        type="submit"
-        name="accion"
-        value="simular"
-        class="operation-button operation-button-primary"
-      >
+      <button type="submit" name="accion" value="simular" class="operation-button operation-button-primary">
         Simular operación
       </button>
     </div>
@@ -244,13 +124,25 @@ Operar / Cambiar Divisas
 
       <div class="operation-summary-meta">
         <div class="operation-summary-row">
-          <span>Tipo de operación:</span>
-          <strong>{{ form.tipo_operacion.value }}</strong>
+          <span>Operación:</span>
+          <strong>{{ simulacion.tipo_operacion_display }} ({{ simulacion.moneda_origen }} → {{ simulacion.moneda_destino }})</strong>
         </div>
 
         <div class="operation-summary-row">
           <span>Tasa aplicada:</span>
-          <strong>{{ simulacion.tasa_aplicada }}</strong>
+          <strong>{{ simulacion.tasa_aplicada|fmt_num }}</strong>
+        </div>
+
+        {% if simulacion.tasa_compra_origen and simulacion.tasa_venta_destino %}
+          <div class="operation-summary-row">
+            <span>Cotización de referencia (vía PYG):</span>
+            <span>1 {{ simulacion.moneda_origen }} = {{ simulacion.tasa_compra_origen|fmt_num }} PYG · 1 {{ simulacion.moneda_destino }} = {{ simulacion.tasa_venta_destino|fmt_num }} PYG</span>
+          </div>
+        {% endif %}
+
+        <div class="operation-summary-row">
+          <span>Comisión ({{ simulacion.porcentaje_comision }}%):</span>
+          <span>{{ simulacion.monto_comision|fmt_num }} {{ simulacion.moneda_comision }}</span>
         </div>
       </div>
 
@@ -258,34 +150,39 @@ Operar / Cambiar Divisas
         <div class="operation-summary-block">
           <span class="operation-summary-label">Usted entrega</span>
           <strong class="operation-summary-amount">
-            {{ simulacion.monto_origen }} {{ simulacion.moneda_origen }}
+            {{ simulacion.monto_origen|fmt_num }} {{ simulacion.moneda_origen }}
           </strong>
         </div>
 
         <div class="operation-summary-block">
           <span class="operation-summary-label">Usted recibe</span>
           <strong class="operation-summary-amount operation-summary-receive">
-            {{ simulacion.monto_destino }} {{ simulacion.moneda_destino }}
+            {{ simulacion.monto_destino|fmt_num }} {{ simulacion.moneda_destino }}
           </strong>
         </div>
       </div>
 
-      <input
-        type="hidden"
-        name="tasa_id_simulada"
-        value="{{ simulacion.tasa_id }}"
-      >
+      <input type="hidden" name="tasa_id_simulada" value="{{ simulacion.tasa_id }}">
 
-      <button
-        type="submit"
-        name="accion"
-        value="confirmar"
-        class="operation-button operation-button-success"
-      >
+      <button type="submit" name="accion" value="confirmar" class="operation-button operation-button-success">
         Confirmar operación
       </button>
     {% endif %}
   </form>
-
 </div>
+<script src="{% static 'js/formato_miles.js' %}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const swapBtn = document.getElementById('btn-swap-monedas');
+    const origen = document.getElementById('id_moneda_origen');
+    const destino = document.getElementById('id_moneda_destino');
+    if (swapBtn && origen && destino) {
+      swapBtn.addEventListener('click', function () {
+        const tmp = origen.value;
+        origen.value = destino.value;
+        destino.value = tmp;
+      });
+    }
+  });
+</script>
 {% endblock %}

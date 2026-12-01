@@ -42,10 +42,9 @@ def crear_payment_intent_tarjeta_guardada(
             "Solo se pueden pagar transacciones pendientes."
         )
 
-    if transaccion.tipo != Transaccion.Tipo.COMPRA:
+    if transaccion.moneda_pagada != Transaccion.MONEDA_LOCAL:
         raise ValidationError(
-            "Stripe solo está disponible "
-            "para operaciones de compra."
+            "Stripe solo está disponible cuando el pago se realiza en guaraníes (PYG)."
         )
 
     medio = transaccion.medio_pago
