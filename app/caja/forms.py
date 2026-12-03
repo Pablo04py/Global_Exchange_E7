@@ -4,6 +4,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 
 from .models import Caja, SesionCaja, EstadoCaja, EstadoSesionCaja
+from operaciones.forms import MontoFormateadoField
 from operaciones.models import Moneda
 
 User = get_user_model()
@@ -18,6 +19,7 @@ class CajeroChoiceField(forms.ModelChoiceField):
     """
     def label_from_instance(self, obj):
         return obj.get_full_name() or obj.email or obj.username
+
 
 class CajaForm(forms.ModelForm):
     """Formulario para registrar una nueva caja."""
@@ -51,6 +53,7 @@ class CajaForm(forms.ModelForm):
         """Normaliza el código de la caja a mayúsculas."""
         codigo = self.cleaned_data['codigo'].strip().upper()
         return codigo
+
 
 class AsignarCajeroForm(forms.ModelForm):
     caja = forms.ModelChoiceField(
@@ -102,16 +105,18 @@ class MontosPorMonedaForm(forms.Form):
         self.campos_moneda = {}  # {'monto_pyg': 'PYG', ...}
         for codigo, nombre in nombres.items():
             campo = f'monto_{codigo.lower()}'
-            self.fields[campo] = forms.DecimalField(
+            self.fields[campo] = MontoFormateadoField(
                 max_digits=15,
                 decimal_places=2,
                 min_value=0,
                 initial=self.valor_inicial,
                 label=self.etiqueta.format(nombre=nombre, codigo=codigo),
-                widget=forms.NumberInput(attrs={
+                widget=forms.TextInput(attrs={
                     'class': 'form-control',
-                    'step': '0.01',
-                    'placeholder': '0.00',
+                    'inputmode': 'decimal',
+                    'autocomplete': 'off',
+                    'data-format-miles': 'true',
+                    'placeholder': '0',
                 })
             )
             self.campos_moneda[campo] = codigo
@@ -126,4 +131,4 @@ class MontosPorMonedaForm(forms.Form):
 
 class AperturaCajaForm(MontosPorMonedaForm):
     etiqueta = "Fondo Inicial en {nombre} ({codigo})"
-    valor_inicial = Decimal('0.00')
+    valor_inicial = '0'

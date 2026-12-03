@@ -3,6 +3,8 @@
 from django import forms
 from django.contrib.auth import get_user_model
 
+from operaciones.forms import MontoFormateadoField
+
 
 class CierreCajaForm(forms.Form):
     """Saldo físico declarado por el cajero, un campo por moneda de la caja.
@@ -20,12 +22,18 @@ class CierreCajaForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.monedas = list(monedas)
         for moneda in self.monedas:
-            self.fields[f'saldo_{moneda}'] = forms.DecimalField(
+            self.fields[f'saldo_{moneda}'] = MontoFormateadoField(
                 label=moneda,
                 min_value=0,
                 max_digits=18,
                 decimal_places=2,
-                widget=forms.NumberInput(attrs={'step': '0.01', 'min': '0'}),
+                widget=forms.TextInput(attrs={
+                    'class': 'form-control',
+                    'inputmode': 'decimal',
+                    'autocomplete': 'off',
+                    'data-format-miles': 'true',
+                    'placeholder': '0',
+                }),
             )
 
     def saldos_declarados(self):
