@@ -122,6 +122,10 @@
 
   /* ── Tabla ── */
   .ht-summary { padding: 12px 20px; font-size: 12.5px; color: var(--topbar-muted); border-bottom: 1px solid var(--topbar-border); }
+  /* Descargas en PDF y Excel (SCRUM-57): a la derecha del total */
+  .ht-summary-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .ht-descargas { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ht-btn-sm { padding: 6px 12px; font-size: 12.5px; }
   .ht-table-wrap { overflow-x: auto; }
   .ht-table { width: 100%; border-collapse: collapse; }
   .ht-table thead th {
@@ -363,7 +367,14 @@
   {# ── Listado (solo lectura: sin acciones de edición ni eliminación) ── #}
   <div class="ht-card">
     {% if page_obj.object_list %}
-      <div class="ht-summary">{{ total }} {% if total == 1 %}transacción encontrada{% else %}transacciones encontradas{% endif %}</div>
+      <div class="ht-summary ht-summary-bar">
+        <span>{{ total }} {% if total == 1 %}transacción encontrada{% else %}transacciones encontradas{% endif %}</span>
+        {# Las descargas llevan los filtros actuales (sin la página) #}
+        <span class="ht-descargas">
+          <a href="{% url 'exportar_historial' 'pdf' %}{% querystring page=None %}" class="ht-btn ht-btn-light ht-btn-sm"><i class="ti ti-file-type-pdf"></i> Descargar PDF</a>
+          <a href="{% url 'exportar_historial' 'excel' %}{% querystring page=None %}" class="ht-btn ht-btn-light ht-btn-sm"><i class="ti ti-file-spreadsheet"></i> Descargar Excel</a>
+        </span>
+      </div>
       <div class="ht-table-wrap">
         <table class="ht-table">
           <thead>

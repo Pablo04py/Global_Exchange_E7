@@ -1,0 +1,257 @@
+{% extends 'operaciones/historial.html' %}
+{% load formato_numeros %}
+{% comment %}
+  Reporte de transacciones y ganancias de la casa de cambio (SCRUM-57).
+  Extiende el historial del cliente para reutilizar sus estilos (clases ht-*);
+  reemplaza el contenido y agrega solo los estilos de las ganancias.
+{% endcomment %}
+{% block title %}Reporte de transacciones y ganancias - Global Exchange{% endblock %}
+{% block page_title %}Reporte de transacciones y ganancias{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .rt-ganancias { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 20px; margin-bottom: 20px; }
+  .rt-global {
+    background: #fff;
+    border: 1px solid var(--topbar-border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .rt-global-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--topbar-muted); }
+  .rt-global-valor { font-size: 28px; font-weight: 700; color: #065F46; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+  .rt-global-valor.rt-negativa { color: #991B1B; }
+  .rt-global-nota { font-size: 12px; color: var(--topbar-muted); }
+  .rt-ganancias .ht-card { margin-bottom: 0; }
+  .rt-card-title { padding: 12px 20px; font-size: 13.5px; font-weight: 700; color: var(--topbar-text); border-bottom: 1px solid var(--topbar-border); display: flex; align-items: center; gap: 8px; }
+  .rt-total td { font-weight: 700; background: #F4F6FB; }
+  .rt-ganancia { font-weight: 600; color: #065F46; }
+  .rt-ganancia.rt-negativa { color: #991B1B; }
+  .rt-nota { padding: 10px 20px; font-size: 12px; color: var(--topbar-muted); border-top: 1px solid var(--topbar-border); }
+  @media (max-width: 860px) { .rt-ganancias { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ht-wrap">
+
+  <div class="ht-header">
+    <span class="ht-header-eyebrow">Transacciones</span>
+    <h1>Reporte de transacciones y ganancias</h1>
+    <p>Todas las transacciones de la casa de cambio con la ganancia de cada una. La ganancia (diferencial más comisión) se expresa en guaraníes y solo cuentan las transacciones concretadas (pagadas).</p>
+  </div>
+
+  {# ── Filtros (GET: no modifican datos) ── #}
+  <div class="ht-card">
+    <details class="ht-filters" {% if hay_filtros %}open{% endif %}>
+      <summary><i class="ti ti-filter"></i> Filtros del reporte</summary>
+      <form method="get" class="ht-filters-body">
+        <div class="ht-grid">
+
+          <fieldset class="ht-group">
+            <legend>Fecha de operación</legend>
+            <div class="ht-pair">
+              <div class="ht-field">
+                <label for="{{ form.fecha_desde.id_for_label }}">Desde</label>
+                {{ form.fecha_desde }}
+                {% for e in form.fecha_desde.errors %}<div class="ht-error">{{ e }}</div>{% endfor %}
+              </div>
+              <div class="ht-field">
+                <label for="{{ form.fecha_hasta.id_for_label }}">Hasta</label>
+                {{ form.fecha_hasta }}
+                {% for e in form.fecha_hasta.errors %}<div class="ht-error">{{ e }}</div>{% endfor %}
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="ht-group">
+            <legend>Operación</legend>
+            <div class="ht-pair">
+              <div class="ht-field">
+                <label for="{{ form.tipo.id_for_label }}">Tipo</label>
+                {{ form.tipo }}
+              </div>
+              <div class="ht-field">
+                <label for="{{ form.moneda.id_for_label }}">Moneda</label>
+                {{ form.moneda }}
+                {% for e in form.moneda.errors %}<div class="ht-error">{{ e }}</div>{% endfor %}
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="ht-group">
+            <legend>Estado</legend>
+            <div class="ht-field">
+              {{ form.estado }}
+            </div>
+          </fieldset>
+
+        </div>
+        <div class="ht-filter-actions">
+          <a href="{% url 'reporte_transacciones' %}" class="ht-btn ht-btn-light"><i class="ti ti-x"></i> Limpiar</a>
+          <button type="submit" class="ht-btn ht-btn-primary"><i class="ti ti-search"></i> Buscar</button>
+        </div>
+      </form>
+    </details>
+  </div>
+
+  {# ── Ganancias: global y desglosada por moneda (solo transacciones concretadas) ── #}
+  <div class="rt-ganancias">
+    <div class="rt-global">
+      <span class="rt-global-label">Ganancia global</span>
+      <span class="rt-global-valor{% if resumen.ganancia < 0 %} rt-negativa{% endif %}">{{ resumen.ganancia|fmt_num:0 }} Gs</span>
+      <span class="rt-global-nota">
+        {{ resumen.operaciones }} {% if resumen.operaciones == 1 %}transacción concretada{% else %}transacciones concretadas{% endif %}
+      </span>
+    </div>
+
+    <div class="ht-card">
+      <div class="rt-card-title"><i class="ti ti-coins"></i> Ganancia por moneda</div>
+      {% if desglose %}
+        <div class="ht-table-wrap">
+          <table class="ht-table">
+            <thead>
+              <tr>
+                <th>Moneda</th>
+                <th class="ht-num">Operaciones concretadas</th>
+                <th class="ht-num">Ganancia (Gs)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for fila in desglose %}
+              <tr>
+                <td><span class="ht-code">{{ fila.moneda }}</span> <span class="ht-muted">{{ fila.nombre }}</span></td>
+                <td class="ht-num">{{ fila.operaciones }}</td>
+                <td class="ht-num rt-ganancia{% if fila.ganancia < 0 %} rt-negativa{% endif %}">{{ fila.ganancia|fmt_num:0 }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="rt-nota">En un cambio entre divisas la ganancia se reparte: lo ganado al comprar la divisa de origen suma a esa moneda y el resto, a la de destino.</div>
+      {% else %}
+        <div class="ht-empty">
+          <div class="ht-empty-icon"><i class="ti ti-coin-off"></i></div>
+          <h4>No hay transacciones concretadas</h4>
+          <p>Con los filtros seleccionados no hay transacciones pagadas que generen ganancia.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ── Detalle de transacciones (solo lectura) ── #}
+  <div class="ht-card">
+    {% if page_obj.object_list %}
+      <div class="ht-summary ht-summary-bar">
+        <span>{{ total }} {% if total == 1 %}transacción encontrada{% else %}transacciones encontradas{% endif %}</span>
+        {# Las descargas llevan los filtros actuales (sin la página) #}
+        <span class="ht-descargas">
+          <a href="{% url 'exportar_reporte_transacciones' 'pdf' %}{% querystring page=None %}" class="ht-btn ht-btn-light ht-btn-sm"><i class="ti ti-file-type-pdf"></i> Descargar PDF</a>
+          <a href="{% url 'exportar_reporte_transacciones' 'excel' %}{% querystring page=None %}" class="ht-btn ht-btn-light ht-btn-sm"><i class="ti ti-file-spreadsheet"></i> Descargar Excel</a>
+        </span>
+      </div>
+      <div class="ht-table-wrap">
+        <table class="ht-table">
+          <thead>
+            <tr>
+              <th>Fecha de operación</th>
+              <th>Cliente</th>
+              <th>Operado por</th>
+              <th>Operación</th>
+              <th>Estado</th>
+              <th class="ht-num">Cliente pagó</th>
+              <th class="ht-num">Cliente recibió</th>
+              <th class="ht-num">Ganancia (Gs)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in page_obj %}
+            <tr>
+              <td>
+                {{ t.fecha|date:"d/m/Y" }}<br>
+                <span class="ht-muted">{{ t.fecha|date:"H:i" }}</span>
+              </td>
+              <td>{{ t.cliente.nombre_o_denominacion }}</td>
+              <td>{{ t.usuario.get_full_name|default:t.usuario.username }}</td>
+              <td>
+                <span class="ht-badge {% if t.tipo == 'COMPRA' %}ht-badge-compra{% elif t.tipo == 'VENTA' %}ht-badge-venta{% else %}ht-badge-neutral{% endif %}">
+                  {{ t.descripcion_operacion }}
+                </span>
+              </td>
+              <td>
+                <span class="ht-badge ht-badge-{{ t.estado|lower }}">{{ t.get_estado_display }}</span>
+              </td>
+              <td class="ht-num">{{ t.monto_pagado|fmt_num:2 }} <span class="ht-muted">{{ t.moneda_pagada }}</span></td>
+              <td class="ht-num">{{ t.monto_recibido|fmt_num:2 }} <span class="ht-muted">{{ t.moneda_recibida }}</span></td>
+              <td class="ht-num">
+                {% if t.ganancia_mostrada is None %}
+                  <span class="ht-muted" title="Solo las transacciones pagadas generan ganancia">—</span>
+                {% else %}
+                  <span class="rt-ganancia{% if t.ganancia_mostrada < 0 %} rt-negativa{% endif %}">{{ t.ganancia_mostrada|fmt_num:0 }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr class="rt-total">
+              <td colspan="7">Ganancia global (transacciones concretadas)</td>
+              <td class="ht-num">{{ resumen.ganancia|fmt_num:0 }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {% if page_obj.paginator.num_pages > 1 %}
+      <div class="ht-pagination">
+        <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+        <nav class="ht-pages" aria-label="Paginación">
+          {% if page_obj.has_previous %}
+            <a class="ht-page" href="{% querystring page=1 %}" title="Primera página"><i class="ti ti-chevrons-left"></i></a>
+            <a class="ht-page" href="{% querystring page=page_obj.previous_page_number %}" title="Página anterior"><i class="ti ti-chevron-left"></i></a>
+          {% else %}
+            <span class="ht-page ht-page-disabled"><i class="ti ti-chevrons-left"></i></span>
+            <span class="ht-page ht-page-disabled"><i class="ti ti-chevron-left"></i></span>
+          {% endif %}
+
+          {% for numero in rango_paginas %}
+            {% if numero == page_obj.number %}
+              <span class="ht-page ht-page-actual" aria-current="page">{{ numero }}</span>
+            {% elif numero == page_obj.paginator.ELLIPSIS %}
+              <span class="ht-page-elipsis">{{ numero }}</span>
+            {% else %}
+              <a class="ht-page" href="{% querystring page=numero %}">{{ numero }}</a>
+            {% endif %}
+          {% endfor %}
+
+          {% if page_obj.has_next %}
+            <a class="ht-page" href="{% querystring page=page_obj.next_page_number %}" title="Página siguiente"><i class="ti ti-chevron-right"></i></a>
+            <a class="ht-page" href="{% querystring page=page_obj.paginator.num_pages %}" title="Última página"><i class="ti ti-chevrons-right"></i></a>
+          {% else %}
+            <span class="ht-page ht-page-disabled"><i class="ti ti-chevron-right"></i></span>
+            <span class="ht-page ht-page-disabled"><i class="ti ti-chevrons-right"></i></span>
+          {% endif %}
+        </nav>
+      </div>
+      {% endif %}
+
+    {% else %}
+      {# Criterio 8: se informa que no hay registros #}
+      <div class="ht-empty">
+        <div class="ht-empty-icon"><i class="ti ti-history-off"></i></div>
+        {% if hay_filtros %}
+          <h4>No hay transacciones que coincidan con los filtros</h4>
+          <p>Probá ampliar el rango de fechas o quitar algún filtro.</p>
+        {% else %}
+          <h4>Todavía no hay transacciones registradas</h4>
+          <p>Cuando los clientes compren o vendan divisas, las operaciones aparecerán aquí.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
