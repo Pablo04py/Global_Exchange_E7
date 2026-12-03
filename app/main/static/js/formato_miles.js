@@ -1,21 +1,9 @@
 (function () {
-  function limpiarYFormatear(rawValue, desdeBackend) {
+  function limpiarYFormatear(rawValue) {
     if (!rawValue) return '';
 
-    let valor = String(rawValue).trim();
-
-    // Si viene precargado desde Django (ej. "1000000.0000" o "109.6914"),
-    // convertimos el punto decimal inglés a coma antes de formatear.
-    if (desdeBackend && valor.includes('.') && !valor.includes(',')) {
-      const partes = valor.split('.');
-      if (partes.length === 2) {
-        const decLimpio = partes[1].replace(/0+$/, '');
-        valor = decLimpio ? `${partes[0]},${decLimpio}` : partes[0];
-      }
-    }
-
     // Permitir solo dígitos y coma decimal
-    valor = valor.replace(/[^\d,]/g, '');
+    let valor = String(rawValue).replace(/[^\d,]/g, '');
     if (!valor) return '';
 
     const primeraComa = valor.indexOf(',');
@@ -65,13 +53,13 @@
     input.dataset.milesReady = '1';
 
     if (input.value) {
-      input.value = limpiarYFormatear(input.value, true);
+      input.value = limpiarYFormatear(input.value);
     }
 
     input.addEventListener('input', function () {
       const cursorActual = input.selectionStart ?? input.value.length;
       const significativos = contarCaracteresSignificativos(input.value, cursorActual);
-      const formateado = limpiarYFormatear(input.value, false);
+      const formateado = limpiarYFormatear(input.value);
 
       input.value = formateado;
 

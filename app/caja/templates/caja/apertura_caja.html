@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% load static formato_numeros %}
 
 {% block title %}{% if request.resolver_match.url_name == 'cierre_caja' %}Cierre{% else %}Apertura{% endif %} de Caja · Global Exchange{% endblock %}
 {% block page_title %}{% if request.resolver_match.url_name == 'cierre_caja' %}Cierre{% else %}Apertura{% endif %} de Caja{% endblock %}
@@ -288,7 +289,8 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.caja-field input[type="number"] {
+.caja-field input[type="number"],
+.caja-field input[data-format-miles="true"] {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -703,9 +705,9 @@
             {% for d in detalles %}
             <tr>
               <td><strong>{{ d.moneda }}</strong></td>
-              <td>{{ d.saldo_registrado|floatformat:"2g" }}</td>
-              <td>{{ d.saldo_declarado|floatformat:"2g" }}</td>
-              <td>{{ d.diferencia|floatformat:"2g" }}</td>
+              <td>{{ d.saldo_registrado|fmt_num }}</td>
+              <td>{{ d.saldo_declarado|fmt_num }}</td>
+              <td>{{ d.diferencia|fmt_num }}</td>
               <td><span class="caja-badge caja-badge--{{ d.resultado|lower }}">{{ d.get_resultado_display }}</span></td>
             </tr>
             {% endfor %}
@@ -763,4 +765,6 @@
   </section>
 
 </div>
+
+<script src="{% static 'js/formato_miles.js' %}"></script>
 {% endblock %}
