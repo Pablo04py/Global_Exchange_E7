@@ -7,3 +7,6 @@ pdoc>=16
 gunicorn
 stripe==16.0.0
 requests>=2.31,<3
+# Reportes PDF y Excel (SCRUM-57)
+openpyxl>=3.1,<4
+reportlab>=4.2,<5
