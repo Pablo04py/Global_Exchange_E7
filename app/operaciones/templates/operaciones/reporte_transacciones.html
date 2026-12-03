@@ -32,6 +32,16 @@
   .rt-ganancia.rt-negativa { color: #991B1B; }
   .rt-nota { padding: 10px 20px; font-size: 12px; color: var(--topbar-muted); border-top: 1px solid var(--topbar-border); }
   @media (max-width: 860px) { .rt-ganancias { grid-template-columns: 1fr; } }
+
+  /* Filtros: cada grupo tiene dos campos lado a lado (dos fechas o tipo y moneda),
+     así que necesita más ancho que los 220px de la grilla del historial. */
+  .rt-filtros { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  /* Un fieldset no se achica por debajo de su contenido; sin esto invade la columna vecina */
+  .rt-filtros .ht-group, .rt-filtros .ht-pair > div { min-width: 0; }
+
+  /* Columna Moneda de "Ganancia por moneda": a la izquierda, alineada con el título de la tarjeta
+     (la tabla del historial centra todo; th/td.rt-izq tienen más prioridad que .ht-table th/td) */
+  .ht-table th.rt-izq, .ht-table td.rt-izq { text-align: left; padding-left: 20px; }
 </style>
 {% endblock %}
 
@@ -49,7 +59,7 @@
     <details class="ht-filters" {% if hay_filtros %}open{% endif %}>
       <summary><i class="ti ti-filter"></i> Filtros del reporte</summary>
       <form method="get" class="ht-filters-body">
-        <div class="ht-grid">
+        <div class="ht-grid rt-filtros">
 
           <fieldset class="ht-group">
             <legend>Fecha de operación</legend>
@@ -115,7 +125,7 @@
           <table class="ht-table">
             <thead>
               <tr>
-                <th>Moneda</th>
+                <th class="rt-izq">Moneda</th>
                 <th class="ht-num">Operaciones concretadas</th>
                 <th class="ht-num">Ganancia (Gs)</th>
               </tr>
@@ -123,7 +133,7 @@
             <tbody>
               {% for fila in desglose %}
               <tr>
-                <td><span class="ht-code">{{ fila.moneda }}</span> <span class="ht-muted">{{ fila.nombre }}</span></td>
+                <td class="rt-izq"><span class="ht-code">{{ fila.moneda }}</span> <span class="ht-muted">{{ fila.nombre }}</span></td>
                 <td class="ht-num">{{ fila.operaciones }}</td>
                 <td class="ht-num rt-ganancia{% if fila.ganancia < 0 %} rt-negativa{% endif %}">{{ fila.ganancia|fmt_num:0 }}</td>
               </tr>
@@ -149,8 +159,8 @@
         <span>{{ total }} {% if total == 1 %}transacción encontrada{% else %}transacciones encontradas{% endif %}</span>
         {# Las descargas llevan los filtros actuales (sin la página) #}
         <span class="ht-descargas">
-          <a href="{% url 'exportar_reporte_transacciones' 'pdf' %}{% querystring page=None %}" class="ht-btn ht-btn-light ht-btn-sm"><i class="ti ti-file-type-pdf"></i> Descargar PDF</a>
-          <a href="{% url 'exportar_reporte_transacciones' 'excel' %}{% querystring page=None %}" class="ht-btn ht-btn-light ht-btn-sm"><i class="ti ti-file-spreadsheet"></i> Descargar Excel</a>
+          <a href="{% url 'exportar_reporte_transacciones' 'pdf' %}{% querystring page=None %}" class="ht-btn ht-btn-sm ht-btn-pdf"><i class="ti ti-file-type-pdf"></i> Descargar PDF</a>
+          <a href="{% url 'exportar_reporte_transacciones' 'excel' %}{% querystring page=None %}" class="ht-btn ht-btn-sm ht-btn-excel"><i class="ti ti-file-spreadsheet"></i> Descargar Excel</a>
         </span>
       </div>
       <div class="ht-table-wrap">
