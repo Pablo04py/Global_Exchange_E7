@@ -334,6 +334,8 @@ def exportar_reporte_transacciones(request, formato):
 
     Usa los mismos filtros que la pantalla. Incluye dos secciones: la ganancia
     por moneda (con la ganancia global al pie) y el detalle de transacciones.
+    En el PDF va primero el resumen, como en la pantalla; en el Excel va
+    primero la hoja "Transacciones", que es la que se ve al abrir el archivo.
 
     Args:
         request: Petición HTTP de un Administrador General o Analista Cambiario.
@@ -349,20 +351,21 @@ def exportar_reporte_transacciones(request, formato):
     form, detalle = _reporte_filtrado(request)
     total = ganancia_global(detalle)
 
+    ganancias = Seccion(
+        'Ganancias por moneda', COLUMNAS_GANANCIAS,
+        [[f['moneda'], f['nombre'], f['operaciones'], f['ganancia']] for f in desglose_por_moneda(detalle)],
+        pie=['Total', 'Ganancia global', total['operaciones'], total['ganancia']],
+        mensaje_vacio='No hay transacciones concretadas con los filtros seleccionados.',
+    )
+    transacciones = Seccion(
+        'Transacciones', COLUMNAS_TRANSACCIONES, filas_transacciones(detalle),
+        pie=['Total', '', '', '', '', None, '', None, '', total['ganancia']],
+    )
+    secciones = [transacciones, ganancias] if formato == 'excel' else [ganancias, transacciones]
+
     reporte = Reporte(
         titulo='Reporte de transacciones y ganancias',
         filtros=filtros_aplicados(form),
-        secciones=[
-            Seccion(
-                'Ganancias por moneda', COLUMNAS_GANANCIAS,
-                [[f['moneda'], f['nombre'], f['operaciones'], f['ganancia']] for f in desglose_por_moneda(detalle)],
-                pie=['Total', 'Ganancia global', total['operaciones'], total['ganancia']],
-                mensaje_vacio='No hay transacciones concretadas con los filtros seleccionados.',
-            ),
-            Seccion(
-                'Transacciones', COLUMNAS_TRANSACCIONES, filas_transacciones(detalle),
-                pie=['Total', '', '', '', '', None, '', None, '', total['ganancia']],
-            ),
-        ],
+        secciones=secciones,
     )
     return _descargar(reporte, formato, 'reporte_transacciones')

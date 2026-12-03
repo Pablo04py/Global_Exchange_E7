@@ -8,8 +8,10 @@ hay registros y la entrada en el menú.
 """
 
 from decimal import Decimal
+from io import BytesIO
 
 from django.test import TestCase
+from openpyxl import load_workbook
 from django.urls import reverse
 
 from main.views import get_menu_sections
@@ -217,14 +219,15 @@ class DescargasReporteTestCase(BaseReporteTestCase):
         self.client.force_login(self.admin)
         return self.client.get(url, filtros)
 
-    def test_excel_tiene_ganancias_y_transacciones(self):
-        """El Excel trae una hoja de ganancias por moneda y otra con el detalle."""
+    def test_excel_tiene_transacciones_y_ganancias(self):
+        """El Excel trae primero la hoja con el detalle y después la de ganancias por moneda."""
         respuesta = self.descargar(URL_EXCEL)
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta['Content-Type'], TIPO_EXCEL)
         self.assertIn('attachment; filename="reporte_transacciones_', respuesta['Content-Disposition'])
         hojas = leer_excel(respuesta)
-        self.assertEqual(list(hojas), ['Ganancias por moneda', 'Transacciones'])
+        self.assertEqual(list(hojas), ['Transacciones', 'Ganancias por moneda'])
+        self.assertEqual(load_workbook(BytesIO(respuesta.content)).active.title, 'Transacciones')
         self.assertEqual(len(hojas['Transacciones']['filas']), 5)
         self.assertEqual(hojas['Ganancias por moneda']['pie'][3], self.ganancia_total)
         self.assertEqual(hojas['Transacciones']['pie'][-1], self.ganancia_total)

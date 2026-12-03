@@ -781,9 +781,19 @@ Registro #11 - 12/10/2026
      > - el título, la fecha de generación y los filtros aplicados;
      > - el aviso de "sin registros" cuando corresponde.
      >
-     > En el Excel, los montos quedan como números para poder sumarlos, y hay una hoja por sección ("Ganancias por moneda" y "Transacciones"). El PDF es A4 apaisado y lleva número de página.
+     > En el Excel, los montos quedan como números para poder sumarlos, y hay una hoja por sección: primero "Transacciones", que es la que se ve al abrir el archivo, y después "Ganancias por moneda". El PDF es A4 apaisado, muestra primero el resumen (como la pantalla) y lleva número de página.
      >
      > Los botones de descarga llevan los filtros actuales de la pantalla, sin el número de página. La plantilla del reporte extiende `historial.html` para reutilizar sus estilos sin duplicarlos.
+
+  5. **Ajustes de la verificación manual:**
+     > *"puedes arreglar este error?"* (filtros superpuestos), *"la parte de monedas [...] que esté hacia la izquierda"*, *"puedes iluminar los botones de excel (color verde) y pdf (color rojo)?"* y *"podrías invertir las hojas del excel, osea que transacciones primero y luego ganancias?"*
+     >
+     > **Decisión**: Se hicieron cuatro ajustes:
+     >
+     > - **Filtros del reporte:** cada grupo tiene al menos 320 px (clase `rt-filtros`), porque las dos fechas no entraban en los 220 px de la grilla del historial y se superponían con el grupo vecino.
+     > - **Ganancia por moneda:** la columna Moneda quedó alineada a la izquierda (clase `rt-izq`).
+     > - **Botones de descarga:** PDF en rojo y Excel en verde, con un brillo de su color al pasar el mouse o con el teclado (clases `ht-btn-pdf` y `ht-btn-excel`, en el historial y en el reporte).
+     > - **Excel del reporte:** la hoja "Transacciones" va primero; el PDF mantiene el resumen arriba.
 
 * **Archivos Creados / Modificados**:
   - `operaciones/ganancias.py`: ganancia por transacción, desglose por moneda y ganancia global.
@@ -802,4 +812,6 @@ Registro #11 - 12/10/2026
 
   La suite completa corre 283 pruebas. Las únicas que fallan son 5 que ya fallaban en `develop` y no son de esta historia: 2 de `cotizaciones` y 3 de `tests.arqueos.test_views.CierreCajaViewTestCase.test_resultado_en_la_misma_pantalla`. `makemigrations --check` no detecta cambios.
 
-  Queda pendiente la verificación manual en el navegador con usuarios de Keycloak.
+  Además, los montos de las pruebas se cruzaron con las funciones reales de cálculo (`calcular_operacion` y `calcular_cambio_divisas` de `operaciones/services.py`), que dan las mismas ganancias.
+
+  Verificación manual en el navegador con un usuario de Keycloak: el reporte, los filtros, la ganancia por moneda y las descargas en PDF y Excel. Los detalles visuales que surgieron se corrigieron (punto 5).
