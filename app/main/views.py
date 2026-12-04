@@ -199,6 +199,16 @@ def get_menu_sections(role, active_client, is_authenticated=False, roles=None):
             ]
         })
 
+    # SCRUM-57 (RF42-RF44): transacciones y ganancias de toda la casa de cambio.
+    # Una sola sección aunque el usuario sea Administrador y Analista a la vez.
+    if "Administrador General" in roles or "Analista Cambiario" in roles:
+        sections.append({
+            "label": "Transacciones",
+            "items": [
+                {"name": "Reporte de transacciones y ganancias", "url": reverse("reporte_transacciones"), "icon": "ti-report-money"},
+            ]
+        })
+
     # RF10, RF42-RF44, RF47: Funciones del Analista Cambiario
     if "Analista Cambiario" in roles:
         sections.append({

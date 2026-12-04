@@ -724,3 +724,94 @@ Registro #11 - 12/10/2026
 =======
 - **Tests Unitarios:** Ejecución exitosa de la suite completa con `docker compose exec web python manage.py test tests.caja`.
 >>>>>>> Stashed changes
+
+---
+
+### Registro #13 - 03/12/2026
+* **Tarea / Historia**: `SCRUM-57` (Generación de reportes de transacciones y ganancias)
+* **Autor**: Alejandro Gimenez
+* **Herramienta / Modelo**: Claude
+* **Contexto / Objetivo**: Cumplir el ítem "Reportes de transacciones y ganancias" del Hito 8 (RF23, RF25, RF42, RF43 y RF44). Se pedía consultar el historial, filtrarlo por fechas, moneda, tipo y estado, y descargarlo en PDF y Excel respetando los filtros. Además, el Administrador General y el Analista Cambiario debían obtener la ganancia global y la desglosada por moneda, calculada solo con transacciones concretadas.
+* **Prompts Determinantes Utilizados**:
+
+  1. **Fidelidad a la historia y ubicación en el menú:**
+     > *"ya tengo la historia, hagamoslo en base lo que te estoy adjuntando [...] quiero que le des prioridad de fidelidad a lo que pide en las dos imagenes"*
+     >
+     > **Decisión**: Se separaron los dos lados de la historia:
+     >
+     > - **Cliente:** el "Historial de Operaciones" ya consultaba y filtraba solo el cliente activo, así que se le agregaron los botones "Descargar PDF" y "Descargar Excel".
+     > - **Casa de cambio:** se creó el reporte `/operaciones/reportes/transacciones/`, solo para `Administrador General` y `Analista Cambiario` (constante `ROLES_REPORTE` con `requiere_rol`). Muestra las transacciones de todos los clientes, la ganancia de cada una, la ganancia global y la ganancia por moneda.
+     >
+     > El reporte se agregó en una sección nueva del menú, "Transacciones", que aparece una sola vez aunque el usuario tenga los dos roles.
+     >
+     > Las vistas quedaron en `operaciones/views_reportes.py`, para no modificar `operaciones/views.py`. Los dos lados reutilizan `FiltroHistorialForm`, así que filtran igual que el historial (en un cambio de divisas, el filtro de moneda contempla el origen y el destino).
+
+  2. **Cálculo de la ganancia:**
+     > *"me puedes explicar en ganancia que es el diferencial? poneme un ejemplo y dime las conversiones para entender cuanto se ganaria"*
+     >
+     > **Decisión**: Según el ERS (sección 3.4), la ganancia es el diferencial más la comisión. Se calcula como lo que la casa recibe menos lo que entrega, en guaraníes y a la **tasa base guardada en la transacción**, para que un cambio de tasa posterior no la modifique. Las fórmulas son:
+     >
+     > - `COMPRA`: `monto_pagado − monto_recibido × base`
+     > - `VENTA`: `monto_pagado × base − monto_recibido`
+     > - `CAMBIO`: `monto_pagado × base_origen − monto_recibido × base_destino`
+     >
+     > Ejemplo con USD a base 7.500, márgenes de 50 y comisión del 2 %: el cliente vende 100 USD y recibe 730.100 Gs, así que la casa gana 19.900 Gs (5.000 de diferencial y 14.900 de comisión).
+     >
+     > Solo generan ganancia las transacciones `PAGADA`. El modelo no tiene un estado "anulada", por lo que "concretada y no anulada" equivale a pagada. En pantalla, las pendientes y las canceladas muestran «—».
+     >
+     > El cálculo se hace en la base de datos (`Case`/`When` con `F`) en `operaciones/ganancias.py`, con funciones reutilizables desde otros módulos (por ejemplo, el tablero de ganancias).
+
+  3. **Ganancia de un cambio entre divisas en el desglose por moneda:**
+     > *"Repartida"* (respuesta a cómo asignar la ganancia de un cambio de 100 USD a 86,92 EUR)
+     >
+     > **Decisión**: Un cambio se reparte entre sus dos monedas:
+     >
+     > - a la moneda de origen le corresponde lo ganado al comprarla, `monto_pagado × margen_compra`: en el ejemplo, 5.000 Gs a USD;
+     > - el resto (la venta de la moneda de destino más la comisión) suma a la de destino: 23.564 Gs a EUR.
+     >
+     > La suma del desglose siempre coincide con la ganancia global (28.564 Gs).
+
+  4. **PDF y Excel:**
+     > *"Agregar librerías"*
+     >
+     > **Decisión**: Se agregaron `openpyxl` (un `.xlsx` real) y `reportlab` (PDF). Las dos se instalan con pip, sin dependencias del sistema. Hay que reconstruir la imagen con `docker compose build web`.
+     >
+     > `operaciones/exportacion.py` define un `Reporte` con secciones que se exporta a cualquiera de los dos formatos. Los dos archivos incluyen:
+     >
+     > - el título, la fecha de generación y los filtros aplicados;
+     > - el aviso de "sin registros" cuando corresponde.
+     >
+     > En el Excel, los montos quedan como números para poder sumarlos, y hay una hoja por sección: primero "Transacciones", que es la que se ve al abrir el archivo, y después "Ganancias por moneda". El PDF es A4 apaisado, muestra primero el resumen (como la pantalla) y lleva número de página.
+     >
+     > Los botones de descarga llevan los filtros actuales de la pantalla, sin el número de página. La plantilla del reporte extiende `historial.html` para reutilizar sus estilos sin duplicarlos.
+
+  5. **Ajustes de la verificación manual:**
+     > *"puedes arreglar este error?"* (filtros superpuestos), *"la parte de monedas [...] que esté hacia la izquierda"*, *"puedes iluminar los botones de excel (color verde) y pdf (color rojo)?"* y *"podrías invertir las hojas del excel, osea que transacciones primero y luego ganancias?"*
+     >
+     > **Decisión**: Se hicieron cuatro ajustes:
+     >
+     > - **Filtros del reporte:** cada grupo tiene al menos 320 px (clase `rt-filtros`), porque las dos fechas no entraban en los 220 px de la grilla del historial y se superponían con el grupo vecino.
+     > - **Ganancia por moneda:** la columna Moneda quedó alineada a la izquierda (clase `rt-izq`).
+     > - **Botones de descarga:** PDF en rojo y Excel en verde, con un brillo de su color al pasar el mouse o con el teclado (clases `ht-btn-pdf` y `ht-btn-excel`, en el historial y en el reporte).
+     > - **Excel del reporte:** la hoja "Transacciones" va primero; el PDF mantiene el resumen arriba.
+
+* **Archivos Creados / Modificados**:
+  - `operaciones/ganancias.py`: ganancia por transacción, desglose por moneda y ganancia global.
+  - `operaciones/exportacion.py`: generación de PDF y Excel.
+  - `operaciones/views_reportes.py`: descarga del historial del cliente, reporte de la casa y su descarga.
+  - `operaciones/urls.py`: rutas `historial/exportar/<formato>/`, `reportes/transacciones/` y `reportes/transacciones/exportar/<formato>/` (un formato distinto de `pdf` o `excel` da 404).
+  - `operaciones/templates/operaciones/reporte_transacciones.html`: pantalla del reporte.
+  - `operaciones/templates/operaciones/historial.html`: botones de descarga.
+  - `main/views.py`: sección "Transacciones" del menú.
+  - `requirements.txt`: `openpyxl` y `reportlab`.
+
+* **Resultado / Decisión**: Se agregaron 51 pruebas nuevas en `app/tests/operaciones/`:
+  - `test_ganancias.py`: las fórmulas, el reparto de un cambio entre divisas y que solo cuenten las transacciones pagadas;
+  - `test_reporte_transacciones.py`: acceso por rol, los cuatro filtros, el aviso sin registros, el Excel y el PDF con filtros, y el menú;
+  - `test_exportar_historial.py`: que solo se exporte el cliente seleccionado, los filtros y la redirección sin cliente.
+
+  La suite completa corre 283 pruebas. Las únicas que fallan son 5 que ya fallaban en `develop` y no son de esta historia: 2 de `cotizaciones` y 3 de `tests.arqueos.test_views.CierreCajaViewTestCase.test_resultado_en_la_misma_pantalla`. `makemigrations --check` no detecta cambios.
+
+  Además, los montos de las pruebas se cruzaron con las funciones reales de cálculo (`calcular_operacion` y `calcular_cambio_divisas` de `operaciones/services.py`), que dan las mismas ganancias.
+
+  Verificación manual en el navegador con un usuario de Keycloak: el reporte, los filtros, la ganancia por moneda y las descargas en PDF y Excel. Los detalles visuales que surgieron se corrigieron (punto 5).

@@ -122,6 +122,26 @@
 
   /* ── Tabla ── */
   .ht-summary { padding: 12px 20px; font-size: 12.5px; color: var(--topbar-muted); border-bottom: 1px solid var(--topbar-border); }
+  /* Descargas en PDF y Excel (SCRUM-57): a la derecha del total */
+  .ht-summary-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .ht-descargas { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ht-btn-sm { padding: 6px 12px; font-size: 12.5px; }
+  /* PDF en rojo y Excel en verde; al pasar el mouse (o con el teclado) se "encienden" con un brillo de su color */
+  .ht-btn-pdf, .ht-btn-excel { transition: background .25s ease, border-color .25s ease, box-shadow .25s ease, transform .25s ease; }
+  .ht-btn-pdf { color: #B91C1C; background: #FEF2F2; border-color: #FECACA; }
+  .ht-btn-pdf:hover, .ht-btn-pdf:focus-visible {
+    background: #FEE2E2; border-color: #F87171; transform: translateY(-1px);
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15), 0 0 16px rgba(239, 68, 68, 0.55);
+  }
+  .ht-btn-excel { color: #15803D; background: #F0FDF4; border-color: #BBF7D0; }
+  .ht-btn-excel:hover, .ht-btn-excel:focus-visible {
+    background: #DCFCE7; border-color: #4ADE80; transform: translateY(-1px);
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15), 0 0 16px rgba(34, 197, 94, 0.55);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ht-btn-pdf, .ht-btn-excel { transition: none; }
+    .ht-btn-pdf:hover, .ht-btn-excel:hover { transform: none; }
+  }
   .ht-table-wrap { overflow-x: auto; }
   .ht-table { width: 100%; border-collapse: collapse; }
   .ht-table thead th {
@@ -363,7 +383,14 @@
   {# ── Listado (solo lectura: sin acciones de edición ni eliminación) ── #}
   <div class="ht-card">
     {% if page_obj.object_list %}
-      <div class="ht-summary">{{ total }} {% if total == 1 %}transacción encontrada{% else %}transacciones encontradas{% endif %}</div>
+      <div class="ht-summary ht-summary-bar">
+        <span>{{ total }} {% if total == 1 %}transacción encontrada{% else %}transacciones encontradas{% endif %}</span>
+        {# Las descargas llevan los filtros actuales (sin la página) #}
+        <span class="ht-descargas">
+          <a href="{% url 'exportar_historial' 'pdf' %}{% querystring page=None %}" class="ht-btn ht-btn-sm ht-btn-pdf"><i class="ti ti-file-type-pdf"></i> Descargar PDF</a>
+          <a href="{% url 'exportar_historial' 'excel' %}{% querystring page=None %}" class="ht-btn ht-btn-sm ht-btn-excel"><i class="ti ti-file-spreadsheet"></i> Descargar Excel</a>
+        </span>
+      </div>
       <div class="ht-table-wrap">
         <table class="ht-table">
           <thead>

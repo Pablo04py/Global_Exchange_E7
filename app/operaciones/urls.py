@@ -1,7 +1,7 @@
 """Rutas de la aplicación operaciones (monedas, tasas, simulador e historial)."""
 
 from django.urls import path
-from . import views, views_caja
+from . import views, views_caja, views_reportes
 
 urlpatterns = [
     path('', views.lista_monedas, name='lista_monedas'),
@@ -12,6 +12,14 @@ urlpatterns = [
     path('tasas/crear/<uuid:moneda_id>/', views.crear_tasa, name='crear_tasa_con_moneda'),
     path('simulador/', views.simular, name='simulador'),
     path('historial/', views.historial_transacciones, name='historial_transacciones'),
+    # Reportes de transacciones y ganancias (SCRUM-57); formato: pdf o excel
+    path('historial/exportar/<str:formato>/', views_reportes.exportar_historial, name='exportar_historial'),
+    path('reportes/transacciones/', views_reportes.reporte_transacciones, name='reporte_transacciones'),
+    path(
+        'reportes/transacciones/exportar/<str:formato>/',
+        views_reportes.exportar_reporte_transacciones,
+        name='exportar_reporte_transacciones',
+    ),
     path('operar/', views.operar, name='operar'),
     path('operar/<uuid:transaccion_id>/', views.detalle_transaccion, name='detalle_transaccion'),
     path('operar/<uuid:transaccion_id>/pagar/stripe/',views.iniciar_pago_stripe,name='iniciar_pago_stripe'),
